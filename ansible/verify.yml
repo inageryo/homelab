@@ -1,0 +1,12 @@
+---
+- name: Check SSH, Python and K3s on the home server
+  hosts: k3s_servers
+  gather_facts: false
+  tasks:
+    - name: Verify Python over SSH
+      ansible.builtin.ping:
+
+    - name: Check that the K3s service is running
+      ansible.builtin.command: systemctl is-active k3s
+      changed_when: false
+      check_mode: false

@@ -1,0 +1,15 @@
+.DS_Store
+.idea/
+.venv/
+.env
+.env.*
+*.retry
+*.pem
+*.key
+id_ed25519*
+.kube/
+kubeconfig*
+k3s.yaml
+*.local.yml
+*.vault-password
+backups/
