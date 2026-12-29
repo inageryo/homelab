@@ -6,7 +6,12 @@
     - name: Verify Python over SSH
       ansible.builtin.ping:
 
+    - name: Gather service states
+      ansible.builtin.service_facts:
+
     - name: Check that the K3s service is running
-      ansible.builtin.command: systemctl is-active k3s
-      changed_when: false
-      check_mode: false
+      ansible.builtin.assert:
+        that:
+          - "'k3s.service' in ansible_facts.services"
+          - ansible_facts.services['k3s.service'].state == 'running'
+        fail_msg: The K3s service is missing or stopped.
