@@ -1,13 +1,13 @@
 # homelab
 
-Ubuntu Server 24.04 LTS 上の単一ノード K3s クラスタを管理する。
-現在は Ansible で SSH 接続と K3s サービスの稼働を確認できる。
-OS と K3s の構築自動化は今後追加する。
+This repository manages a single-node K3s cluster on Ubuntu Server 24.04 LTS.
+The Ansible playbook checks SSH connectivity, Python availability, and the
+K3s service. OS provisioning and K3s installation are planned.
 
-## ローカルでの検証
+## Validate the playbook locally
 
-Python 3.14 を使用する。以下はリポジトリのルートで実行する。
-構文と対象ホストの確認には自宅 LAN への接続は不要。
+Run these commands from the repository root with Python 3.14.
+The syntax and inventory checks work without access to the home network.
 
 ```sh
 python3 -m venv .venv
@@ -17,24 +17,39 @@ ansible-playbook -i ansible/inventory/home.yml ansible/verify.yml --syntax-check
 ansible-playbook -i ansible/inventory/home.yml ansible/verify.yml --list-hosts
 ```
 
-## 実機の稼働確認
+The inventory should list only `k8s-01`.
 
-Mac の SSH 設定でホスト名 k8s-01 に接続できることが前提。
-必要に応じて ssh-add で鍵を登録する。以下は sudo 不要で、サーバーの設定を変更しない。
+## Verify the server
+
+Connect to the home network and configure the SSH alias `k8s-01` on your Mac.
+If your key requires a passphrase, load it into the SSH agent from an
+interactive terminal with `ssh-add -t 1h ~/.ssh/id_ed25519_homelab`.
+Adjust the key path if needed.
+
+With the virtual environment active, run the following checks. They require
+no sudo privileges and leave the server configuration unchanged.
 
 ```sh
 ssh -o BatchMode=yes k8s-01 true
 ansible-playbook -i ansible/inventory/home.yml ansible/verify.yml
 ```
 
-成功時は ok=2、changed=0、unreachable=0、failed=0 になる。
-Kubernetes Node の Ready 状態は別途 kubectl で確認する。
+Expect `ok=2 changed=0 unreachable=0 failed=0` in the play recap.
+To check Kubernetes node readiness separately, run
+`kubectl --context homelab get nodes` and look for `Ready`.
 
-## CI/CD の設計案
+## Planned CI/CD workflow
 
-1. PR では GitHub ホストランナーで lint と構文チェックを実行する。自宅 LAN への経路や秘密情報は渡さない。
-2. main の承認済みコミットを対象に手動でデプロイを開始する。Tailscale 経由で対象ノードの SSH に接続し、専用の認証情報で Ansible を実行する。
-3. 差分確認後に同じコミットを適用し、SSH 再接続、K3s と Node の状態を確認する。
+1. Run lint and syntax checks on GitHub-hosted runners for pull requests.
+   Keep deployment credentials and home network access out of these jobs.
+2. Manually start a deployment for an approved commit on `main`. Connect to
+   the node over Tailscale using dedicated SSH credentials and preview
+   the changes with Ansible.
+3. Review the changes, apply the same commit, then verify SSH connectivity,
+   the K3s service, and Kubernetes node readiness.
 
-初回構築と VPN 障害時は自宅 LAN から同じ Playbook を利用する。
-SSH 秘密鍵、kubeconfig、トークン、平文の Secret、バックアップはコミットしない。
+For initial setup or recovery during a VPN outage, run the same playbooks
+from the home network.
+
+Keep SSH private keys, kubeconfig files, tokens, plaintext secrets, and
+backups out of version control.
