@@ -1,0 +1,114 @@
+---
+- name: Gather platform details
+  ansible.builtin.setup:
+    gather_subset: ['!all', '!min', distribution, architecture]
+
+- name: Read active swap entries
+  ansible.builtin.command: awk 'NR > 1 {print $1}' /proc/swaps
+  register: k3s_server_swap
+  changed_when: false
+  check_mode: false
+
+- name: Check for configured swap at boot
+  ansible.builtin.command: >-
+    awk '$1 !~ /^#/ && $3 == "swap" {print $1}' /etc/fstab
+  register: k3s_server_boot_swap
+  changed_when: false
+  check_mode: false
+
+- name: Require the supported platform and disabled swap
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Ubuntu'
+      - ansible_facts.distribution_version == '24.04'
+      - ansible_facts.architecture == 'x86_64'
+      - k3s_server_swap.stdout_lines | length == 0
+      - k3s_server_boot_swap.stdout_lines | length == 0
+
+- name: Check for existing K3s units
+  ansible.builtin.service_facts:
+
+- name: Stop if an agent or server unit already exists
+  ansible.builtin.assert:
+    that:
+      - "'k3s.service' not in ansible_facts.services"
+      - "'k3s-agent.service' not in ansible_facts.services"
+
+- name: Detect previous installations and configuration
+  become: true
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    get_checksum: false
+    get_mime: false
+  loop:
+    - /etc/rancher/k3s
+    - /var/lib/rancher/k3s
+    - /etc/systemd/system/k3s.service
+    - /etc/systemd/system/k3s.service.env
+    - /etc/systemd/system/k3s-agent.service
+    - /usr/bin/k3s
+    - /opt/bin/k3s
+  register: k3s_server_marker
+  failed_when: k3s_server_marker.stat.exists
+
+- name: Preview a fresh server installation
+  ansible.builtin.debug:
+    msg: "Would install K3s {{ k3s_server_version }} as a standalone server."
+  changed_when: true
+  when: ansible_check_mode
+
+- name: Install the standalone server
+  become: true
+  when: not ansible_check_mode
+  vars:
+    k3s_server_tag: "{{ k3s_server_version | replace('+', '%2B') }}"
+    k3s_server_source: https://raw.githubusercontent.com/k3s-io/k3s
+    k3s_server_assets: https://github.com/k3s-io/k3s/releases/download
+  block:
+    - name: Create a private installer directory
+      ansible.builtin.tempfile:
+        state: directory
+      register: k3s_server_temp
+
+    - name: Download the verified release installer
+      ansible.builtin.get_url:
+        url: >-
+          {{ k3s_server_source }}/{{ k3s_server_tag }}/install.sh
+        dest: "{{ k3s_server_temp.path }}/install.sh"
+        checksum: "sha256:{{ k3s_server_installer_sha256 }}"
+        mode: "0600"
+
+    - name: Download the verified amd64 binary
+      ansible.builtin.get_url:
+        url: >-
+          {{ k3s_server_assets }}/{{ k3s_server_tag }}/k3s
+        dest: /usr/local/bin/k3s
+        checksum: "sha256:{{ k3s_server_binary_sha256 }}"
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Run the installer using the preverified binary
+      ansible.builtin.command:
+        argv: [/bin/sh, "{{ k3s_server_temp.path }}/install.sh", server]
+        creates: /etc/systemd/system/k3s.service
+      environment:
+        INSTALL_K3S_SKIP_DOWNLOAD: "true"
+        INSTALL_K3S_BIN_DIR: /usr/local/bin
+
+    - name: Wait for the new standalone node to become ready
+      ansible.builtin.command: >-
+        /usr/local/bin/k3s kubectl wait node --all
+        --for=condition=Ready --timeout=30s
+      changed_when: false
+      register: k3s_server_ready
+      until: k3s_server_ready.rc == 0
+      retries: 6
+      delay: 5
+
+  always:
+    - name: Remove the temporary installer directory
+      ansible.builtin.file:
+        state: absent
+        path: "{{ k3s_server_temp.path }}"
+      when: k3s_server_temp.path is defined

@@ -10,7 +10,7 @@ vulnerability, follow the [security policy](SECURITY.md).
 I use Ansible to manage swap, time synchronization, and unattended updates
 on the Ubuntu node. A separate playbook checks SSH, Python, and the K3s
 service. I manage SSH authentication with an [opt-in role](docs/ubuntu.md#manage-ssh-authentication-separately).
-K3s installation is still manual.
+I use a [separate K3s playbook](docs/k3s.md) to verify the installed release or bootstrap an empty server.
 See the [Ubuntu configuration plan](docs/ubuntu.md) for inspection steps,
 role boundaries, and recovery procedures.
 
@@ -34,7 +34,7 @@ Python 3.14 from `.python-version` and downloads it if needed.
 The script runs yamllint, actionlint, ShellCheck, ansible-lint, and the
 Ansible syntax check.
 It then lists the playbook targets.
-Both playbooks should list only `k8s-01`.
+All three playbooks should list only `k8s-01`.
 
 ## Dependency checks
 

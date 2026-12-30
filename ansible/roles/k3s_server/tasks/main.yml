@@ -1,0 +1,23 @@
+---
+- name: Require a single target for this standalone cluster
+  ansible.builtin.assert:
+    that: ansible_play_hosts_all | length == 1
+
+- name: Inspect the expected K3s binary path
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+    get_checksum: false
+  register: k3s_server_existing
+
+- name: Require explicit authorization for a new installation
+  ansible.builtin.assert:
+    that: k3s_server_existing.stat.exists or k3s_server_bootstrap | bool
+    fail_msg: No K3s binary found. Review the bootstrap procedure first.
+
+- name: Bootstrap only an empty host
+  ansible.builtin.include_tasks: bootstrap.yml
+  when: not k3s_server_existing.stat.exists
+
+- name: Verify the installed server without modifying it
+  ansible.builtin.include_tasks: verify.yml
+  when: k3s_server_existing.stat.exists or not ansible_check_mode

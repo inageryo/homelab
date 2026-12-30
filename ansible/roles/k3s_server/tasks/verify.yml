@@ -1,0 +1,46 @@
+---
+- name: Inspect the installed K3s binary
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+    checksum_algorithm: sha256
+  register: k3s_server_binary
+
+- name: Refuse an unexpected binary before running it
+  ansible.builtin.assert:
+    that:
+      - k3s_server_binary.stat.isreg | default(false)
+      - k3s_server_binary.stat.uid == 0
+      - k3s_server_binary.stat.mode == '0755'
+      - k3s_server_binary.stat.checksum == k3s_server_binary_sha256
+    fail_msg: Unexpected K3s binary. Review drift separately before upgrading.
+
+- name: Read the installed K3s version
+  ansible.builtin.command: /usr/local/bin/k3s --version
+  register: k3s_server_release
+  changed_when: false
+  check_mode: false
+
+- name: Read K3s unit state  # noqa: command-instead-of-module
+  ansible.builtin.command: >-
+    systemctl show k3s.service -p ActiveState -p UnitFileState
+  register: k3s_server_unit
+  changed_when: false
+  check_mode: false
+
+- name: Inspect kubeconfig permissions without reading credentials
+  ansible.builtin.stat:
+    path: /etc/rancher/k3s/k3s.yaml
+    get_checksum: false
+    get_mime: false
+  register: k3s_server_config
+
+- name: Require the pinned release, active service and private kubeconfig
+  ansible.builtin.assert:
+    that:
+      - k3s_server_release.stdout.split()[2] == k3s_server_version
+      - "'ActiveState=active' in k3s_server_unit.stdout_lines"
+      - "'UnitFileState=enabled' in k3s_server_unit.stdout_lines"
+      - k3s_server_config.stat.isreg | default(false)
+      - k3s_server_config.stat.uid == 0
+      - k3s_server_config.stat.gid == 0
+      - k3s_server_config.stat.mode == '0600'
