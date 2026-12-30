@@ -1,0 +1,58 @@
+---
+- name: Read configured swap sources without exposing the rest of fstab
+  ansible.builtin.command:
+    argv:
+      - awk
+      - '$1 !~ /^#/ && $3 == "swap" {print $1}'
+      - /etc/fstab
+  register: k3s_prerequisites_boot_swap
+  changed_when: false
+  check_mode: false
+
+- name: Read active swap sources and usage in KiB
+  ansible.builtin.command:
+    argv:
+      - awk
+      - 'NR > 1 {print $1, $4}'
+      - /proc/swaps
+  register: k3s_prerequisites_active_swap
+  changed_when: false
+  check_mode: false
+
+- name: Stop before changes on unknown swap sources or swap in use
+  ansible.builtin.assert:
+    that:
+      - >-
+        k3s_prerequisites_boot_swap.stdout_lines
+        | difference(['/swap.img']) | length == 0
+      - k3s_prerequisites_active_swap.stdout_lines in [[], ['/swap.img 0']]
+    fail_msg: >-
+      Review swap sources and memory usage before proceeding.
+      Only an unused /swap.img is supported.
+
+- name: Disable installer swap at runtime
+  when: k3s_prerequisites_active_swap.stdout_lines | length > 0
+  block:
+    - name: Preview swapoff in check mode
+      ansible.builtin.debug:
+        msg: Would disable /swap.img at runtime.
+      when: ansible_check_mode
+      changed_when: true
+
+    - name: Disable the unused swap file
+      become: true
+      ansible.builtin.command: /usr/sbin/swapoff /swap.img
+      when: not ansible_check_mode
+      changed_when: true
+
+- name: Comment out active installer swap entries
+  become: true
+  when: k3s_prerequisites_boot_swap.stdout_lines | length > 0
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([ \t]*/swap\.img[ \t]+\S+[ \t]+swap(?:[ \t].*)?)$'
+    replace: '# \1'
+    backup: true
+    validate: /usr/bin/findmnt --verify --tab-file %s
+  diff: false
+  notify: Reload systemd after updating fstab

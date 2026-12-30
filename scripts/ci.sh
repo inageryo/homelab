@@ -10,5 +10,7 @@ actionlint
 shellcheck scripts/*.sh
 ansible-lint --offline ansible/
 export ANSIBLE_HOST_PATTERN_MISMATCH=error
-ansible-playbook -i ansible/inventory/home.yml ansible/verify.yml --syntax-check
-ansible-playbook -i ansible/inventory/home.yml ansible/verify.yml --list-hosts
+for playbook in ansible/verify.yml ansible/ubuntu.yml; do
+  ansible-playbook -i ansible/inventory/home.yml "$playbook" --syntax-check
+  ansible-playbook -i ansible/inventory/home.yml "$playbook" --list-hosts
+done

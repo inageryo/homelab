@@ -7,8 +7,10 @@ vulnerability, follow the [security policy](SECURITY.md).
 
 ## Current setup
 
-The Ansible playbook checks SSH connectivity, Python availability, and the
-K3s service. OS provisioning and K3s installation are planned.
+I use Ansible to check SSH, Python, and the K3s service and to keep swap
+disabled on the Ubuntu node. K3s installation is still manual.
+See the [Ubuntu configuration plan](docs/ubuntu.md) for inspection steps,
+role boundaries, and recovery procedures.
 
 ## Run CI checks locally
 
@@ -30,7 +32,7 @@ Python 3.14 from `.python-version` and downloads it if needed.
 The script runs yamllint, actionlint, ShellCheck, ansible-lint, and the
 Ansible syntax check.
 It then lists the playbook targets.
-The inventory should list only `k8s-01`.
+Both playbooks should list only `k8s-01`.
 
 ## Dependency checks
 
