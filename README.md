@@ -6,7 +6,8 @@ K3s service. OS provisioning and K3s installation are planned.
 
 ## Run CI checks locally
 
-Install [uv](https://docs.astral.sh/uv/) (on macOS, run `brew install uv`).
+Install uv, actionlint, and ShellCheck (on macOS, run
+`brew install uv actionlint shellcheck`).
 Run the following command from the repository root.
 GitHub Actions runs the same checks on pull requests and pushes to `main`.
 The job uses a GitHub-hosted runner with read-only access to the repository.
@@ -20,9 +21,16 @@ The script runs `uv sync --locked` to create or update the project virtual
 environment in `.venv`. It fails if the lockfile needs to change. uv selects
 Python 3.14 from `.python-version` and downloads it if needed.
 
-The script then runs yamllint, ansible-lint, and the Ansible syntax check.
+The script runs yamllint, actionlint, ShellCheck, ansible-lint, and the
+Ansible syntax check.
 It then lists the playbook targets.
 The inventory should list only `k8s-01`.
+
+## Dependency checks
+
+Dependabot checks uv dependencies and GitHub Actions every Monday at 09:00
+Japan time. Dependency Review runs on pull requests to `main` and fails on
+newly introduced high or critical vulnerabilities reported by GitHub.
 
 ## Manage dependencies
 

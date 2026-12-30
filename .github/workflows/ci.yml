@@ -23,5 +23,9 @@ jobs:
         with:
           version: "0.14.0"
           enable-cache: false
-      - name: Validate YAML, Ansible and inventory
+      - name: Install actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Validate workflows, scripts and Ansible
         run: bash scripts/ci.sh
