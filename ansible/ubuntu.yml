@@ -8,3 +8,5 @@
       tags: [swap]
     - role: ubuntu_base
       tags: [ubuntu_base]
+    - role: ssh_server
+      tags: [never, ssh_server]

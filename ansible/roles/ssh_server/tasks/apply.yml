@@ -1,0 +1,93 @@
+---
+- name: Check the original SSH configuration before changing it
+  become: true
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+
+- name: Install the authentication policy with a backup
+  become: true
+  ansible.builtin.copy:
+    src: 00-homelab.conf
+    dest: /etc/ssh/sshd_config.d/00-homelab.conf
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+    validate: /usr/sbin/sshd -t -f %s
+  diff: false
+  register: ssh_server_policy
+
+- name: Verify the complete configuration and retain access
+  block:
+    - name: Check the full SSH configuration including all drop-ins
+      become: true
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+
+    - name: Check effective global authentication settings
+      become: true
+      ansible.builtin.command: /usr/sbin/sshd -T
+      register: ssh_server_cfg
+      changed_when: false
+      no_log: true
+      failed_when: >-
+        ssh_server_cfg.rc != 0 or
+        'pubkeyauthentication yes' not in ssh_server_cfg.stdout_lines or
+        'passwordauthentication no' not in ssh_server_cfg.stdout_lines or
+        'kbdinteractiveauthentication no' not in ssh_server_cfg.stdout_lines
+        or 'permitrootlogin no' not in ssh_server_cfg.stdout_lines
+
+    # Keep reload in the block for rollback.
+    - name: Reload SSH  # noqa: no-handler
+      become: true
+      ansible.builtin.systemd_service:
+        name: ssh.service
+        state: reloaded
+      when: ssh_server_policy.changed
+
+    - name: Test login
+      ansible.builtin.import_tasks: probe.yml
+
+  rescue:
+    - name: Restore the previous drop-in
+      become: true
+      ansible.builtin.copy:
+        remote_src: true
+        src: "{{ ssh_server_policy.backup_file }}"
+        dest: /etc/ssh/sshd_config.d/00-homelab.conf
+        mode: "{{ ssh_server_original.stat.mode }}"
+      when: ssh_server_policy.backup_file is defined
+
+    - name: Restore ownership and permissions even for metadata-only changes
+      become: true
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/00-homelab.conf
+        state: file
+        owner: "{{ ssh_server_original.stat.uid }}"
+        group: "{{ ssh_server_original.stat.gid }}"
+        mode: "{{ ssh_server_original.stat.mode }}"
+      when: ssh_server_original.stat.exists and ssh_server_policy.changed
+
+    - name: Remove a newly created drop-in
+      become: true
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/00-homelab.conf
+        state: absent
+      when: not ssh_server_original.stat.exists
+
+    - name: Validate restored SSH settings  # noqa: no-handler
+      become: true
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+      when: ssh_server_policy.changed
+
+    - name: Reload the restored configuration  # noqa: no-handler
+      become: true
+      ansible.builtin.systemd_service:
+        name: ssh.service
+        state: reloaded
+      when: ssh_server_policy.changed
+
+    - name: Report SSH policy failure
+      ansible.builtin.fail:
+        msg: SSH verification failed. Check access before closing the session.
