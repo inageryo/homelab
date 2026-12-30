@@ -34,7 +34,7 @@ Python 3.14 from `.python-version` and downloads it if needed.
 The script runs yamllint, actionlint, ShellCheck, ansible-lint, and the
 Ansible syntax check.
 It then lists the playbook targets.
-All three playbooks should list only `k8s-01`.
+All playbooks should list only `k8s-01`.
 
 ## Dependency checks
 
@@ -69,6 +69,10 @@ To check Kubernetes node readiness separately, run
 `kubectl --context homelab get nodes` and look for `Ready`.
 
 ## Planned deployment workflow
+
+I prepare the [Tailscale client](docs/tailscale.md) from my Mac before
+connecting GitHub Actions to the server. The client playbook does not
+register a device, change SSH authentication, or deploy a workflow.
 
 1. Manually start a deployment for an approved commit on `main`. Connect to
    the node over Tailscale using dedicated SSH credentials and preview

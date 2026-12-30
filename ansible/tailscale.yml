@@ -1,0 +1,7 @@
+---
+- name: Prepare the Tailscale client on the Ubuntu server
+  hosts: k3s_servers
+  serial: 1
+  gather_facts: false
+  roles:
+    - role: tailscale_client
