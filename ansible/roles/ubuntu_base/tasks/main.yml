@@ -1,0 +1,6 @@
+---
+- name: Configure local time and network synchronization
+  ansible.builtin.import_tasks: time.yml
+
+- name: Configure unattended updates
+  ansible.builtin.import_tasks: updates.yml

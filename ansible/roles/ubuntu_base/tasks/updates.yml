@@ -1,0 +1,81 @@
+---
+- name: Check for the unattended upgrades package
+  ansible.builtin.command: dpkg-query -W -f=${Status} unattended-upgrades
+  register: ubuntu_base_package
+  changed_when: false
+  check_mode: false
+  failed_when: ubuntu_base_package.rc not in [0, 1]
+
+- name: Install unattended upgrades if missing
+  become: true
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+    cache_valid_time: 3600
+  when: not ubuntu_base_package.stdout.endswith(' ok installed')
+
+- name: Read effective APT settings
+  ansible.builtin.command: &apt_settings >-
+    apt-config shell Periodic APT::Periodic::Enable/b
+    Lists APT::Periodic::Update-Package-Lists
+    Upgrade APT::Periodic::Unattended-Upgrade
+    Reboot Unattended-Upgrade::Automatic-Reboot/b
+  register: ubuntu_base_apt
+  changed_when: false
+  check_mode: false
+
+# APT defaults to periodic jobs enabled and automatic reboots disabled.
+- name: Override only when the effective policy differs
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/99homelab-periodic
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+    content: |
+      APT::Periodic::Enable "1";
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      Unattended-Upgrade::Automatic-Reboot "false";
+  when: >-
+    "Lists='1'" not in ubuntu_base_apt.stdout_lines or
+    "Upgrade='1'" not in ubuntu_base_apt.stdout_lines or
+    "Periodic='false'" in ubuntu_base_apt.stdout_lines or
+    "Reboot='true'" in ubuntu_base_apt.stdout_lines
+
+- name: Verify the effective policy before starting timers
+  ansible.builtin.command: *apt_settings
+  register: ubuntu_base_effective
+  changed_when: false
+  when: not ansible_check_mode
+  failed_when: >-
+    ubuntu_base_effective.rc != 0 or
+    "Lists='1'" not in ubuntu_base_effective.stdout_lines or
+    "Upgrade='1'" not in ubuntu_base_effective.stdout_lines or
+    "Periodic='false'" in ubuntu_base_effective.stdout_lines or
+    "Reboot='true'" in ubuntu_base_effective.stdout_lines
+
+# service_facts omits timer units. Query them without sudo.
+- name: Read APT timer states  # noqa: command-instead-of-module
+  ansible.builtin.command: >-
+    systemctl show -p UnitFileState -p ActiveState {{ item }}
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+  register: ubuntu_base_timers
+  changed_when: false
+  check_mode: false
+
+- name: Enable and start inactive or disabled APT timers
+  become: true
+  ansible.builtin.systemd_service:
+    name: "{{ item.item }}"
+    enabled: true
+    state: started
+  loop: "{{ ubuntu_base_timers.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: >-
+    'UnitFileState=enabled' not in item.stdout_lines or
+    'ActiveState=active' not in item.stdout_lines

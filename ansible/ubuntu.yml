@@ -6,3 +6,5 @@
   roles:
     - role: k3s_prerequisites
       tags: [swap]
+    - role: ubuntu_base
+      tags: [ubuntu_base]

@@ -1,0 +1,30 @@
+---
+- name: Read time settings
+  ansible.builtin.command: timedatectl show -p Timezone -p NTP
+  register: ubuntu_base_time
+  changed_when: false
+  check_mode: false
+
+- name: Select time settings that need changes
+  ansible.builtin.set_fact:
+    ubuntu_base_time_changes: >-
+      {{ [
+        {'expected': 'Timezone=' ~ ubuntu_base_timezone,
+         'args': ['set-timezone', ubuntu_base_timezone]},
+        {'expected': 'NTP=yes', 'args': ['set-ntp', 'true']}
+      ] | rejectattr('expected', 'in', ubuntu_base_time.stdout_lines) | list }}
+
+- name: Preview time changes
+  ansible.builtin.debug:
+    msg: "{{ item.expected }}"
+  loop: "{{ ubuntu_base_time_changes }}"
+  when: ansible_check_mode
+  changed_when: true
+
+- name: Apply missing time settings
+  become: true
+  ansible.builtin.command:
+    argv: "{{ ['timedatectl'] + item.args }}"
+  loop: "{{ ubuntu_base_time_changes }}"
+  when: not ansible_check_mode
+  changed_when: true

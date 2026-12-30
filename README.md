@@ -7,8 +7,9 @@ vulnerability, follow the [security policy](SECURITY.md).
 
 ## Current setup
 
-I use Ansible to check SSH, Python, and the K3s service and to keep swap
-disabled on the Ubuntu node. K3s installation is still manual.
+I use Ansible to manage swap, time synchronization, and unattended updates
+on the Ubuntu node. A separate playbook checks SSH, Python, and the K3s
+service. K3s installation is still manual.
 See the [Ubuntu configuration plan](docs/ubuntu.md) for inspection steps,
 role boundaries, and recovery procedures.
 
