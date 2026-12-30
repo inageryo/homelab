@@ -1,0 +1,67 @@
+---
+name: Homelab connectivity
+
+"on":
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  connectivity:
+    if: github.ref == 'refs/heads/main'
+    environment: homelab
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - name: Join the tailnet with OIDC
+        # tailscale/github-action v4.4.0
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:homelab-ci
+          version: "1.106.6"
+          sha256sum: >-
+            c5913f5e0ffe507759df6bdc318c6668b808dd798dd48ccdb085403c3b702eb7
+          use-cache: false
+          log-mode: quiet
+          retry: "2"
+          timeout: 45s
+
+      - name: Verify TCP 22 without logging in
+        shell: python
+        run: |
+          import json
+          import socket
+          import subprocess
+          import time
+
+          failure = "The tagged server was not visible."
+          for attempt in range(10):
+              result = subprocess.run(
+                  ["tailscale", "status", "--json"],
+                  capture_output=True, timeout=10,
+              )
+              if result.returncode:
+                  raise SystemExit("Cannot read the runner's Tailscale status.")
+              peers = json.loads(result.stdout).get("Peer") or {}
+              matches = [
+                  p for p in peers.values()
+                  if p.get("HostName") == "k8s-01"
+                  and "tag:homelab-k3s" in (p.get("Tags") or [])
+              ]
+              if len(matches) > 1:
+                  raise SystemExit("Ambiguous server identity.")
+              if matches:
+                  failure = "The tagged server did not accept TCP 22."
+                  for ip in matches[0].get("TailscaleIPs") or []:
+                      try:
+                          with socket.create_connection((ip, 22), timeout=3):
+                              print("TCP 22 reachable on the tagged server.")
+                              raise SystemExit(0)
+                      except OSError:
+                          continue
+              time.sleep(2)
+          raise SystemExit(failure)
