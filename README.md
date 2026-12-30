@@ -1,6 +1,12 @@
 # homelab
 
-This repository manages a single-node K3s cluster on Ubuntu Server 24.04 LTS.
+I use this repository to manage my single-node K3s cluster at home on Ubuntu
+Server 24.04 LTS. I keep it public to share my setup and the decisions behind it.
+I maintain it myself and do not accept external pull requests. To report a
+vulnerability, follow the [security policy](SECURITY.md).
+
+## Current setup
+
 The Ansible playbook checks SSH connectivity, Python availability, and the
 K3s service. OS provisioning and K3s installation are planned.
 
@@ -40,12 +46,11 @@ development tools. Commit `pyproject.toml` and `uv.lock` together.
 To update a pinned package, change its version in `pyproject.toml`, run
 `uv lock`, review the diff, and run `bash scripts/ci.sh`.
 
-## Verify the server
+## Verify my home server
 
-Connect to the home network and configure the SSH alias `k8s-01` on your Mac.
-If your key requires a passphrase, load it into the SSH agent from an
+These commands assume access to my home network and my local SSH alias `k8s-01`.
+I load my passphrase-protected key into the SSH agent from an
 interactive terminal with `ssh-add -t 1h ~/.ssh/id_ed25519_homelab`.
-Adjust the key path if needed.
 
 Run the following checks. They require
 no sudo privileges and leave the server configuration unchanged.
