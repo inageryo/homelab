@@ -1,0 +1,6 @@
+---
+- name: Verify or bootstrap a single K3s server
+  hosts: k3s_servers
+  gather_facts: false
+  roles:
+    - role: k3s_server

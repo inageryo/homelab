@@ -2,7 +2,7 @@
 
 I want to rebuild my home server from an Ubuntu Server 24.04 LTS installation
 with working SSH key access, sudo access, and system Python. The Ubuntu playbook manages swap, time settings and unattended updates.
-SSH authentication is opt-in. K3s provisioning is planned.
+SSH authentication is opt-in. See the [K3s playbook](k3s.md) for server provisioning.
 
 ## Inspect before changing anything
 
@@ -148,7 +148,7 @@ Use `ansible/ubuntu.yml` with the existing inventory. Restrict the first run to 
 | `ubuntu_base` | Asia/Tokyo, network time enabled, unattended security updates enabled with Ubuntu's existing origin policy | Inspect time synchronization, effective APT settings, timers and recent upgrade results. |
 | `k3s_prerequisites` | No active swap and no enabled swap entry for the known installer swap file | Check runtime state and fstab independently. Verify again after a planned reboot. |
 | `ssh_server` | Public keys enabled, password and keyboard-interactive authentication disabled, direct root login disabled | Validate the full configuration and effective policy, then test a fresh connection. |
-| `k3s_server` (later) | Explicit K3s version, service configuration and startup policy | Verify the service, kubeconfig permissions and Kubernetes node readiness. |
+| `k3s_server` | Explicit K3s version, service configuration and startup policy | Verify the service, kubeconfig permissions and Kubernetes node readiness. |
 
 Keep Ubuntu checks independent of K3s so they work on a fresh machine.
 Use task-level privilege escalation for system changes. Keep package upgrades
@@ -171,7 +171,7 @@ containerd and cluster networking to K3s.
    reloading. Test a new SSH session without connection reuse. If that fails,
    restore the prior configuration from the open session or local console,
    validate it and reload SSH.
-4. Handle K3s installation and upgrades in a separate change. Check the
+4. Handle K3s installation separately. Check the
    installed version first to avoid reinstalling a working server.
 
 For each role, check syntax and target hosts, preview with check mode, and
