@@ -14,7 +14,7 @@ if test -f /swap.img; then
   stat -c 'Installer swap file: %s bytes, %a %U:%G' /swap.img
 fi
 apt-config dump | grep -E '^APT::Periodic::(Update-Package-Lists|Unattended-Upgrade) '
-for unit in apt-daily.timer apt-daily-upgrade.timer ssh.socket ssh.service k3s.service; do
+for unit in apt-daily.timer apt-daily-upgrade.timer ssh.socket ssh.service; do
   printf '%s ' "$unit"
   systemctl show "$unit" -p UnitFileState -p ActiveState | paste -sd ' ' -
 done
@@ -23,11 +23,22 @@ systemctl show ssh.socket -p Triggers
 if test -r /etc/ufw/ufw.conf; then
   grep '^ENABLED=' /etc/ufw/ufw.conf | sed 's/^/UFW config: /'
 fi
-stat -c 'K3s kubeconfig: %a %U:%G' /etc/rancher/k3s/k3s.yaml
 df -h --output=size,avail,pcent /
 if test -f /var/run/reboot-required; then
   echo 'Reboot requested: yes'
 else
   echo 'Reboot requested: no'
+fi
+
+# K3s may be absent or only partially installed.
+if unit_state=$(systemctl show k3s.service -p LoadState -p UnitFileState -p ActiveState); then
+  printf 'k3s.service %s\n' "$(paste -sd ' ' <<< "$unit_state")"
+else
+  echo 'k3s.service: unable to query systemd' >&2
+fi
+if test -f /etc/rancher/k3s/k3s.yaml; then
+  stat -c 'K3s kubeconfig: %a %U:%G' /etc/rancher/k3s/k3s.yaml
+else
+  echo 'K3s kubeconfig: missing or inaccessible'
 fi
 REMOTE
