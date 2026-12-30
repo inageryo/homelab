@@ -1,0 +1,40 @@
+---
+- name: Provision the unprivileged connectivity account
+  hosts: k3s_servers
+  gather_facts: false
+  become: true
+  vars:
+    ci_key: "{{ lookup('ansible.builtin.file', '~/.ssh/homelab_ci.pub') }}"
+  tasks:
+    - name: Require one dedicated public key
+      ansible.builtin.assert:
+        that:
+          - ci_key is match('^ssh-ed25519 [A-Za-z0-9+/=]+ homelab-ci$')
+        quiet: true
+
+    - name: Create the automation account without supplementary groups
+      ansible.builtin.user:
+        name: homelab-ci
+        home: /home/homelab-ci
+        shell: /bin/bash
+        groups: ""
+        append: false
+        password_lock: true
+        create_home: true
+
+    - name: Create the SSH directory
+      ansible.builtin.file:
+        path: /home/homelab-ci/.ssh
+        state: directory
+        owner: homelab-ci
+        mode: "0700"
+      when: not ansible_check_mode
+
+    - name: Restrict SSH access to the runner key over Tailscale IPv4
+      ansible.builtin.copy:
+        dest: /home/homelab-ci/.ssh/authorized_keys
+        owner: homelab-ci
+        mode: "0600"
+        content: |
+          restrict,from="100.64.0.0/10" {{ ci_key }}
+      when: not ansible_check_mode

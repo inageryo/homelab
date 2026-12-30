@@ -13,8 +13,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      contents: read
       id-token: write
     steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # astral-sh/setup-uv v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.14.0"
+          enable-cache: false
+      - name: Install locked Ansible
+        run: uv sync --locked --no-dev
+
       - name: Join the tailnet with OIDC
         # tailscale/github-action v4.4.0
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c
@@ -30,9 +43,12 @@ jobs:
           retry: "2"
           timeout: 45s
 
-      - name: Verify TCP 22 without logging in
+      - name: Locate the SSH endpoint
+        id: endpoint
         shell: python
         run: |
+          import ipaddress
+          import os
           import json
           import socket
           import subprocess
@@ -57,11 +73,51 @@ jobs:
               if matches:
                   failure = "The tagged server did not accept TCP 22."
                   for ip in matches[0].get("TailscaleIPs") or []:
+                      if ipaddress.ip_address(ip).version != 4:
+                          continue
                       try:
                           with socket.create_connection((ip, 22), timeout=3):
-                              print("TCP 22 reachable on the tagged server.")
+                              print(f"::add-mask::{ip}", flush=True)
+                              out = os.environ["GITHUB_OUTPUT"]
+                              with open(out, "a") as output:
+                                  print(f"host={ip}", file=output)
                               raise SystemExit(0)
                       except OSError:
                           continue
               time.sleep(2)
           raise SystemExit(failure)
+
+      - name: Verify SSH and remote Python with Ansible
+        shell: python
+        env:
+          TARGET: ${{ steps.endpoint.outputs.host }}
+          PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          import os
+          import subprocess
+          import tempfile
+          from pathlib import Path
+
+          with tempfile.TemporaryDirectory() as directory:
+              key = Path(directory) / "identity"
+              hosts = Path(directory) / "known_hosts"
+              os.umask(0o077)
+              key.write_text(os.environ.pop("PRIVATE_KEY").strip() + "\n")
+              hosts.write_text(os.environ.pop("KNOWN_HOSTS").strip() + "\n")
+              args = (
+                  "-o BatchMode=yes -o IdentitiesOnly=yes "
+                  "-o StrictHostKeyChecking=yes -o HostKeyAlias=k8s-01 "
+                  f"-o UserKnownHostsFile={hosts}"
+              )
+              result = subprocess.run([
+                  ".venv/bin/ansible", "k8s-01",
+                  "-i", "ansible/inventory/home.yml",
+                  "-u", "homelab-ci", "--private-key", key,
+                  "--ssh-common-args", args,
+                  "-e", "ansible_host=" + os.environ["TARGET"],
+                  "-m", "ansible.builtin.ping",
+              ], capture_output=True, timeout=60)
+              if result.returncode:
+                  raise SystemExit("Ansible ping failed. Check SSH and Python.")
+              print("Ansible ping succeeded.")
