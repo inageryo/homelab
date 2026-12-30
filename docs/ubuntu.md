@@ -1,8 +1,8 @@
 # Ubuntu configuration plan
 
 I want to rebuild my home server from an Ubuntu Server 24.04 LTS installation
-with working SSH key access, sudo access, and system Python. The Ubuntu playbook currently manages swap only.
-The remaining roles are planned.
+with working SSH key access, sudo access, and system Python. The Ubuntu playbook manages swap, time settings and unattended updates.
+SSH and K3s provisioning are planned.
 
 ## Inspect before changing anything
 
@@ -73,6 +73,38 @@ If validation fails, the original fstab stays in place and swap may return
 at boot. Resolve the error before rebooting. If the systemd reload fails,
 inspect the backup created by Ansible and run `sudo systemctl daemon-reload`
 after correcting or restoring fstab. No reboot is triggered.
+
+## Manage time and unattended updates
+
+The `ubuntu_base` tag runs independently of the swap role. Preview it on the
+home network before applying a reviewed commit from `main`.
+
+```sh
+uv run --locked ansible-playbook -i ansible/inventory/home.yml \
+  ansible/ubuntu.yml --limit k8s-01 --tags ubuntu_base --check
+```
+
+If a privileged task needs a password, add `--ask-become-pass`. To apply,
+remove `--check`. Check mode cannot predict all effects of installing a
+missing package. Run the inspection script again after applying.
+
+- Set the timezone to `Asia/Tokyo` and enable network time using the existing
+  system time provider. The Ubuntu image must have an NTP provider installed.
+  Check `NTPSynchronized=yes` after the clock has had time to synchronize.
+- Ensure `unattended-upgrades` is installed and both APT timers are active
+  and enabled. Starting a persistent timer may trigger a missed run.
+- Keep the existing update origins. On a custom image, verify separately
+  that the Ubuntu security origin is allowed. The role sets daily list
+  refreshes and unattended updates and disables automatic reboots.
+- Leave compliant settings untouched. If APT settings differ, write
+  `/etc/apt/apt.conf.d/99homelab-periodic` and check the effective values.
+  A later conflicting override causes verification to fail.
+
+Record the prior settings before applying. To roll back an APT policy
+change, restore the drop-in backup or remove the newly created file, then
+verify with `apt-config dump`. Restore any changed timer states separately.
+Use `timedatectl` to restore the original timezone and NTP setting. Adjusting
+the schedule does not undo package updates that have already run.
 
 ## Role boundaries
 
