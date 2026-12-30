@@ -1,0 +1,26 @@
+---
+- name: Test a separate public key login from the controller
+  delegate_to: localhost
+  become: false
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -o
+      - BatchMode=yes
+      - -o
+      - ControlPath=none
+      - -o
+      - PreferredAuthentications=publickey
+      - -o
+      - StrictHostKeyChecking=yes
+      - -o
+      - ConnectTimeout=5
+      - "{{ inventory_hostname }}"
+      - id
+      - -un
+  register: ssh_server_login
+  check_mode: false
+  changed_when: false
+  failed_when: >-
+    ssh_server_login.rc != 0 or
+    ssh_server_login.stdout != ssh_server_operator.stdout

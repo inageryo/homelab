@@ -2,7 +2,7 @@
 
 I want to rebuild my home server from an Ubuntu Server 24.04 LTS installation
 with working SSH key access, sudo access, and system Python. The Ubuntu playbook manages swap, time settings and unattended updates.
-SSH and K3s provisioning are planned.
+SSH authentication is opt-in. K3s provisioning is planned.
 
 ## Inspect before changing anything
 
@@ -105,6 +105,38 @@ change, restore the drop-in backup or remove the newly created file, then
 verify with `apt-config dump`. Restore any changed timer states separately.
 Use `timedatectl` to restore the original timezone and NTP setting. Adjusting
 the schedule does not undo package updates that have already run.
+
+## Manage SSH authentication separately
+
+The `ssh_server` role has the `never` tag. Normal Ubuntu runs skip it.
+It manages only `/etc/ssh/sshd_config.d/00-homelab.conf`. It does not create
+users, install keys, change ports, or enable the SSH service at boot.
+
+I use a non-root account with sudo, a verified host key and an SSH alias
+matching the inventory name. Keep a separate working session open and
+have local console access before applying. Ensure both the controller and
+Ansible use the same SSH alias and account.
+
+```sh
+uv run --locked ansible-playbook -i ansible/inventory/home.yml \
+  ansible/ubuntu.yml --limit k8s-01 --tags ssh_server --check
+```
+
+The preview verifies a fresh public key login without multiplexing and
+compares the file and permissions. It does not run privileged sshd checks.
+Before applying, review any Match rules using the connection-specific
+check above. From a reviewed commit on main, replace `--check` with
+`--ask-become-pass` to apply.
+
+The role validates the original configuration, the candidate file, and the
+full configuration. It checks global authentication values with `sshd -T`,
+reloads only on change, and tests a fresh key login. If validation after
+installation or the login probe fails, it attempts to restore the previous
+file or remove the new one and reports failure. Recovery needs a working
+management connection. If connectivity is lost, use the console to restore
+the Ansible backup (or remove the new file if there was no previous file).
+Run `sudo /usr/sbin/sshd -t && sudo systemctl reload ssh.service`, then
+confirm a fresh login before closing the recovery session.
 
 ## Role boundaries
 

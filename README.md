@@ -9,7 +9,8 @@ vulnerability, follow the [security policy](SECURITY.md).
 
 I use Ansible to manage swap, time synchronization, and unattended updates
 on the Ubuntu node. A separate playbook checks SSH, Python, and the K3s
-service. K3s installation is still manual.
+service. I manage SSH authentication with an [opt-in role](docs/ubuntu.md#manage-ssh-authentication-separately).
+K3s installation is still manual.
 See the [Ubuntu configuration plan](docs/ubuntu.md) for inspection steps,
 role boundaries, and recovery procedures.
 
