@@ -1,0 +1,8 @@
+---
+- name: Configure Ubuntu prerequisites for K3s
+  hosts: k3s_servers
+  serial: 1
+  gather_facts: false
+  roles:
+    - role: k3s_prerequisites
+      tags: [swap]
