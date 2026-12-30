@@ -73,8 +73,34 @@ gh workflow run deploy.yml --ref main
 gh run list --workflow deploy.yml --limit 1
 ```
 
-The job does not check out repository code. It identifies the server by
-hostname and tag, then opens and closes a TCP connection on port 22.
-Success verifies reachability only. It does not authenticate an SSH user,
-verify the SSH host key, or run Ansible. The action logs out during cleanup.
-Keep the raw peer list, tokens and connection details out of public logs.
+The job checks out main, installs locked Ansible dependencies and selects
+one tagged host by name. It tests TCP 22 over Tailscale IPv4 and runs
+`ansible.builtin.ping` over SSH as `homelab-ci` without privilege escalation.
+The action logs out during cleanup. Keep connection details out of public logs.
+
+### Bootstrap the SSH account locally before the first run
+
+Keep a LAN SSH session open as the operator. The account is dedicated to CI.
+It can execute arbitrary unprivileged commands. Its key disables forwarding
+and PTY allocation and requires a Tailscale IPv4 source. The tailnet policy
+controls which devices can reach SSH. The account has no sudo grants.
+
+I generate a separate Ed25519 key with comment `homelab-ci`, store the private
+key in the homelab environment as `SSH_PRIVATE_KEY` and keep the public half
+at `~/.ssh/homelab_ci.pub` on my Mac. I obtain the Ed25519 host public key
+over the trusted LAN SSH connection and pin it as a known_hosts line with
+alias `k8s-01` in `SSH_KNOWN_HOSTS` in the same environment.
+
+```sh
+inventory=ansible/inventory/home.yml
+uv run --locked ansible-playbook -i "$inventory" ansible/ci-user.yml --check --ask-become-pass
+uv run --locked ansible-playbook -i "$inventory" ansible/ci-user.yml --ask-become-pass
+uv run --locked ansible-playbook -i "$inventory" ansible/verify.yml
+kubectl --context homelab get nodes
+```
+
+Check mode previews account creation only. Applying replaces the dedicated
+account's authorized_keys and clears supplementary groups. To revoke access,
+disable the CI tailnet grant, remove the CI authorized_keys file via LAN SSH
+or the physical console, and delete the environment private key. The operator
+account and sshd configuration remain unchanged.
