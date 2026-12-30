@@ -1,0 +1,82 @@
+---
+- name: Identify the Ubuntu release
+  ansible.builtin.setup:
+    gather_subset: ['!all', '!min', distribution]
+
+- name: Check for kernel tunnel support
+  ansible.builtin.stat:
+    path: /dev/net/tun
+    get_checksum: false
+    get_mime: false
+  register: tailscale_client_tun
+
+- name: Require Ubuntu Noble and a TUN device
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Ubuntu'
+      - ansible_facts.distribution_release == 'noble'
+      - tailscale_client_tun.stat.ischr | default(false)
+
+- name: Inspect installed packages
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: Preview client installation without configuring APT
+  ansible.builtin.debug:
+    msg: >-
+      Check mode only checks prerequisites and package presence.
+      Repository configuration and daemon state are not simulated.
+  changed_when: "'tailscale' not in ansible_facts.packages"
+  when: ansible_check_mode
+
+- name: Install the client without enrolling the node
+  become: true
+  when: not ansible_check_mode
+  block:
+    - name: Check for retained identity before a new installation
+      ansible.builtin.stat:
+        path: /var/lib/tailscale/tailscaled.state
+        get_checksum: false
+        get_mime: false
+      register: tailscale_client_identity
+      when: "'tailscale' not in ansible_facts.packages"
+      failed_when: tailscale_client_identity.stat.exists
+
+    - name: Install the verified Ubuntu Noble signing key
+      ansible.builtin.get_url:
+        url: https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg
+        checksum: >-
+          sha256:3e03dacf222698c60b8e2f990b809ca1b3e104de127767864284e6c228f1fb39
+        dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+        owner: root
+        group: root
+        mode: "0644"
+      register: tailscale_client_key
+
+    - name: Limit trust in the signing key to the Tailscale repository
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/homelab-tailscale.sources
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          Types: deb
+          URIs: https://pkgs.tailscale.com/stable/ubuntu
+          Suites: noble
+          Components: main
+          Signed-By: /usr/share/keyrings/tailscale-archive-keyring.gpg
+      register: tailscale_client_source
+
+    - name: Install Tailscale without upgrading an existing package
+      ansible.builtin.apt:
+        name: tailscale
+        state: present
+        update_cache: >-
+          {{ tailscale_client_key.changed or tailscale_client_source.changed
+             or 'tailscale' not in ansible_facts.packages }}
+
+    - name: Enable and start the Tailscale daemon
+      ansible.builtin.systemd_service:
+        name: tailscaled.service
+        enabled: true
+        state: started
