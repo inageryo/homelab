@@ -2,7 +2,7 @@
 
 ## Ansible
 
-- Run Ansible from the project virtual environment (`.venv`).
+- Use `uv run --locked` for Ansible and `bash scripts/ci.sh` for validation.
 - Prefer idempotent built-in modules. Mark read-only commands with
   `changed_when: false`.
 - Before applying changes, run `--syntax-check` and `--list-hosts` with

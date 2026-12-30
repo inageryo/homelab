@@ -2,6 +2,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+uv sync --locked
 source .venv/bin/activate
 
 yamllint --strict ansible .github/workflows

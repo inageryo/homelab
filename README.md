@@ -6,21 +6,31 @@ K3s service. OS provisioning and K3s installation are planned.
 
 ## Run CI checks locally
 
-Run these commands from the repository root with Python 3.14.
+Install [uv](https://docs.astral.sh/uv/) (on macOS, run `brew install uv`).
+Run the following command from the repository root.
 GitHub Actions runs the same checks on pull requests and pushes to `main`.
 The job uses a GitHub-hosted runner with read-only access to the repository.
 It needs no deployment credentials or connection to the home network.
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-ci.txt
 bash scripts/ci.sh
 ```
 
-The script runs yamllint, ansible-lint, and the Ansible syntax check.
+The script runs `uv sync --locked` to create or update the project virtual
+environment in `.venv`. It fails if the lockfile needs to change. uv selects
+Python 3.14 from `.python-version` and downloads it if needed.
+
+The script then runs yamllint, ansible-lint, and the Ansible syntax check.
 It then lists the playbook targets.
 The inventory should list only `k8s-01`.
+
+## Manage dependencies
+
+Keep Ansible in the project dependencies and validation tools in the
+`dev` group. Use `uv add` for runtime packages and `uv add --dev` for
+development tools. Commit `pyproject.toml` and `uv.lock` together.
+To update a pinned package, change its version in `pyproject.toml`, run
+`uv lock`, review the diff, and run `bash scripts/ci.sh`.
 
 ## Verify the server
 
@@ -29,12 +39,12 @@ If your key requires a passphrase, load it into the SSH agent from an
 interactive terminal with `ssh-add -t 1h ~/.ssh/id_ed25519_homelab`.
 Adjust the key path if needed.
 
-With the virtual environment active, run the following checks. They require
+Run the following checks. They require
 no sudo privileges and leave the server configuration unchanged.
 
 ```sh
 ssh -o BatchMode=yes k8s-01 true
-ansible-playbook -i ansible/inventory/home.yml ansible/verify.yml
+uv run --locked ansible-playbook -i ansible/inventory/home.yml ansible/verify.yml
 ```
 
 Expect `ok=3 changed=0 unreachable=0 failed=0` in the play recap.
