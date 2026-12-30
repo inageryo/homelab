@@ -42,7 +42,7 @@ Enroll interactively only after the policy is ready. Keep login URLs,
 addresses, keys and status output private. Do not enable Tailscale SSH,
 advertise routes, accept routes or override DNS for this setup.
 The [GitHub Action](https://tailscale.com/docs/integrations/github/github-action)
-will use a separate ephemeral runner identity via OIDC in a later change.
+uses an ephemeral runner identity via OIDC for the manual connectivity check.
 No PR workflow should be able to acquire that identity.
 
 ## Recovery
@@ -53,3 +53,28 @@ run `sudo tailscale down` to disconnect. Stop the daemon with
 To undo a fresh installation, remove the tailscale package and the role's
 homelab-tailscale.sources file. Remove the keyring only if no other source
 uses it. Revoke the device in the admin console if retiring the node.
+
+## Verify runner connectivity
+
+The [policy snapshot](../tailscale/policy.json) documents the intended
+grants and tests. Editing the file does not change the active tailnet policy.
+
+I restrict the GitHub Environment `homelab` to the main branch. The federated
+identity uses the repository's immutable OIDC subject for this environment,
+the `tag:homelab-ci` tag and Auth Keys write scope. Its custom claims match
+`workflow_dispatch`, `refs/heads/main` and this repository's
+`.github/workflows/deploy.yml` on main. The environment supplies
+`TS_OAUTH_CLIENT_ID` and `TS_AUDIENCE`.
+
+After merge I run the following from an authenticated GitHub CLI:
+
+```sh
+gh workflow run deploy.yml --ref main
+gh run list --workflow deploy.yml --limit 1
+```
+
+The job does not check out repository code. It identifies the server by
+hostname and tag, then opens and closes a TCP connection on port 22.
+Success verifies reachability only. It does not authenticate an SSH user,
+verify the SSH host key, or run Ansible. The action logs out during cleanup.
+Keep the raw peer list, tokens and connection details out of public logs.

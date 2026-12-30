@@ -1,0 +1,31 @@
+{
+  "tagOwners": {
+    "tag:homelab-k3s": ["autogroup:admin"],
+    "tag:homelab-ci": ["autogroup:admin"]
+  },
+  "grants": [
+    {
+      "src": ["tag:homelab-ci"],
+      "dst": ["tag:homelab-k3s"],
+      "ip": ["tcp:22"]
+    }
+  ],
+  "tests": [
+    {
+      "src": "tag:homelab-ci",
+      "proto": "tcp",
+      "accept": ["tag:homelab-k3s:22"],
+      "deny": [
+        "tag:homelab-k3s:80",
+        "tag:homelab-k3s:443",
+        "tag:homelab-k3s:6443",
+        "tag:homelab-k3s:10250"
+      ]
+    },
+    {
+      "src": "tag:homelab-ci",
+      "proto": "udp",
+      "deny": ["tag:homelab-k3s:8472"]
+    }
+  ]
+}
