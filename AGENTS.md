@@ -1,5 +1,14 @@
 # Homelab
 
+## Project scope
+
+- This public repository documents the owner's personal home Kubernetes cluster.
+  Write documentation for the owner as the operator and for visitors as readers.
+- Distinguish reproducible local checks from operations that require access to
+  the owner's infrastructure. Do not invite external pull requests or imply
+  that visitors can access the cluster or run deployments.
+- Keep deployment access limited to the owner and explicitly trusted automation.
+
 ## Ansible
 
 - Use `uv run --locked` for Ansible and `bash scripts/ci.sh` for validation.
