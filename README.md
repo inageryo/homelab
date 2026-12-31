@@ -31,10 +31,15 @@ The script runs `uv sync --locked` to create or update the project virtual
 environment in `.venv`. It fails if the lockfile needs to change. uv selects
 Python 3.14 from `.python-version` and downloads it if needed.
 
-The script runs yamllint, actionlint, ShellCheck, ansible-lint, and the
-Ansible syntax check.
+The script runs yamllint, actionlint, ShellCheck, ansible-lint, Ruff, ty,
+pytest, and the Ansible syntax check.
 It then lists the playbook targets.
 All playbooks should list only `k8s-01`.
+
+Run only the Python tests with `uv run --locked python -m pytest -q tests`.
+They use simulated Tailscale peers and a local SSH stub with dummy keys.
+Only the manual connectivity workflow verifies real SSH authentication and
+remote Python execution.
 
 ## Dependency checks
 

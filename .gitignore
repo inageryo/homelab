@@ -13,3 +13,6 @@ k3s.yaml
 *.local.yml
 *.vault-password
 backups/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

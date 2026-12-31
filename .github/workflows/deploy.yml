@@ -45,79 +45,11 @@ jobs:
 
       - name: Locate the SSH endpoint
         id: endpoint
-        shell: python
-        run: |
-          import ipaddress
-          import os
-          import json
-          import socket
-          import subprocess
-          import time
-
-          failure = "The tagged server was not visible."
-          for attempt in range(10):
-              result = subprocess.run(
-                  ["tailscale", "status", "--json"],
-                  capture_output=True, timeout=10,
-              )
-              if result.returncode:
-                  raise SystemExit("Cannot read the runner's Tailscale status.")
-              peers = json.loads(result.stdout).get("Peer") or {}
-              matches = [
-                  p for p in peers.values()
-                  if p.get("HostName") == "k8s-01"
-                  and "tag:homelab-k3s" in (p.get("Tags") or [])
-              ]
-              if len(matches) > 1:
-                  raise SystemExit("Ambiguous server identity.")
-              if matches:
-                  failure = "The tagged server did not accept TCP 22."
-                  for ip in matches[0].get("TailscaleIPs") or []:
-                      if ipaddress.ip_address(ip).version != 4:
-                          continue
-                      try:
-                          with socket.create_connection((ip, 22), timeout=3):
-                              print(f"::add-mask::{ip}", flush=True)
-                              out = os.environ["GITHUB_OUTPUT"]
-                              with open(out, "a") as output:
-                                  print(f"host={ip}", file=output)
-                              raise SystemExit(0)
-                      except OSError:
-                          continue
-              time.sleep(2)
-          raise SystemExit(failure)
+        run: .venv/bin/python scripts/resolve_endpoint.py
 
       - name: Verify SSH and remote Python with Ansible
-        shell: python
         env:
           TARGET: ${{ steps.endpoint.outputs.host }}
           PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-        run: |
-          import os
-          import subprocess
-          import tempfile
-          from pathlib import Path
-
-          with tempfile.TemporaryDirectory() as directory:
-              key = Path(directory) / "identity"
-              hosts = Path(directory) / "known_hosts"
-              os.umask(0o077)
-              key.write_text(os.environ.pop("PRIVATE_KEY").strip() + "\n")
-              hosts.write_text(os.environ.pop("KNOWN_HOSTS").strip() + "\n")
-              args = (
-                  "-o BatchMode=yes -o IdentitiesOnly=yes "
-                  "-o StrictHostKeyChecking=yes -o HostKeyAlias=k8s-01 "
-                  f"-o UserKnownHostsFile={hosts}"
-              )
-              result = subprocess.run([
-                  ".venv/bin/ansible", "k8s-01",
-                  "-i", "ansible/inventory/home.yml",
-                  "-u", "homelab-ci", "--private-key", key,
-                  "--ssh-common-args=" + args,
-                  "-e", "ansible_host=" + os.environ["TARGET"],
-                  "-m", "ansible.builtin.ping",
-              ], capture_output=True, timeout=60)
-              if result.returncode:
-                  raise SystemExit("Ansible ping failed. Check SSH and Python.")
-              print("Ansible ping succeeded.")
+        run: .venv/bin/python scripts/verify_connectivity.py
