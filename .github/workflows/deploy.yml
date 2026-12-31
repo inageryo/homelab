@@ -114,7 +114,7 @@ jobs:
                   ".venv/bin/ansible", "k8s-01",
                   "-i", "ansible/inventory/home.yml",
                   "-u", "homelab-ci", "--private-key", key,
-                  "--ssh-common-args", args,
+                  "--ssh-common-args=" + args,
                   "-e", "ansible_host=" + os.environ["TARGET"],
                   "-m", "ansible.builtin.ping",
               ], capture_output=True, timeout=60)
