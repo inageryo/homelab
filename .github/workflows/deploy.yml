@@ -47,8 +47,9 @@ jobs:
         id: endpoint
         run: .venv/bin/python scripts/resolve_endpoint.py
 
-      - name: Verify SSH and remote Python with Ansible
+      - name: Verify SSH, remote Python and the K3s service
         env:
+          ANSIBLE_HOST_PATTERN_MISMATCH: error
           TARGET: ${{ steps.endpoint.outputs.host }}
           PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}

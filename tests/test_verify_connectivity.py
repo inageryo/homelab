@@ -30,7 +30,10 @@ def test_missing_input(monkeypatch, missing):
 
 def test_real_ansible_arguments(tmp_path):
     command = verify.command(TARGET, tmp_path / "key", tmp_path / "hosts")
-    assert "ansible.builtin.ping" in command
+    assert command[0] == ".venv/bin/ansible-playbook"
+    assert "ansible/verify.yml" in command
+    assert command[command.index("--limit") + 1] == "k8s-01"
+    assert not {"--become", "-b"}.intersection(command)
     result = subprocess.run([*command, "--list-hosts"], capture_output=True, check=True)
     assert b"k8s-01" in result.stdout
 
@@ -49,7 +52,7 @@ sys.exit(255)
     stub.chmod(0o700)
     monkeypatch.setenv("TRACE", str(trace))
     monkeypatch.setenv("ANSIBLE_SSH_EXECUTABLE", str(stub))
-    with pytest.raises(SystemExit, match="ping failed") as error:
+    with pytest.raises(SystemExit, match="verification failed") as error:
         verify.main()
     args = json.loads(trace.read_text())
     assert TARGET in args
@@ -82,7 +85,9 @@ def test_credentials_and_cleanup(status, monkeypatch, capsys):
         if status == "timeout":
             raise subprocess.TimeoutExpired(cmd, timeout, stderr=b"dummy-private")
         stderr = (
-            b"ansible: error: dummy-private" if status == "usage" else b"dummy-private"
+            b"ansible-playbook: error: dummy-private"
+            if status == "usage"
+            else b"dummy-private"
         )
         return subprocess.CompletedProcess(
             cmd, int(status != "success"), b"dummy-host", stderr
@@ -99,3 +104,17 @@ def test_credentials_and_cleanup(status, monkeypatch, capsys):
             assert "arguments" in str(error.value)
     assert paths and not paths[0].parent.exists()
     assert "dummy-" not in "".join(capsys.readouterr())
+
+
+def test_stopped_service_fails_without_disclosing_output(monkeypatch, capsys):
+    result = subprocess.CompletedProcess(
+        [],
+        2,
+        b"private-output: The K3s service is missing or stopped.",
+        b"private-error",
+    )
+    monkeypatch.setattr(subprocess, "run", Mock(return_value=result))
+    with pytest.raises(SystemExit) as error:
+        verify.main()
+    assert str(error.value) == "The K3s service is missing or stopped."
+    assert capsys.readouterr() == ("", "")
