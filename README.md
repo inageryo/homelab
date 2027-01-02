@@ -74,6 +74,8 @@ Expect `ok=3 changed=0 unreachable=0 failed=0` in the play recap.
 To check Kubernetes node readiness separately, run
 `kubectl --context homelab get nodes` and look for `Ready`.
 
+I manage [node readiness permissions](docs/node-reader.md) separately from SSH.
+
 ## Planned deployment workflow
 
 I prepare the [Tailscale client](docs/tailscale.md) from my Mac before
