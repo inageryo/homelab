@@ -250,6 +250,7 @@ dependencies = [
 dev = [
     { name = "ansible-lint" },
     { name = "pytest" },
+    { name = "pyyaml" },
     { name = "ruff" },
     { name = "ty" },
     { name = "yamllint" },
@@ -262,6 +263,7 @@ requires-dist = [{ name = "ansible-core", specifier = "==2.22.1" }]
 dev = [
     { name = "ansible-lint", specifier = "==26.11.1" },
     { name = "pytest", specifier = "==9.2.0" },
+    { name = "pyyaml", specifier = "==6.0.5" },
     { name = "ruff", specifier = "==0.17.8" },
     { name = "ty", specifier = "==1.5.0" },
     { name = "yamllint", specifier = "==1.38.0" },

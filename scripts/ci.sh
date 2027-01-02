@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 uv sync --locked
 export PATH="$PWD/.venv/bin:$PATH"
 
-yamllint --strict ansible .github
+yamllint --strict ansible .github kubernetes
 actionlint
 shellcheck scripts/*.sh
 ansible-lint --offline ansible/
