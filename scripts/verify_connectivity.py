@@ -1,4 +1,4 @@
-"""Run an unprivileged Ansible ping with a pinned SSH host key."""
+"""Verify SSH, Python and the K3s service with a pinned SSH host key."""
 
 import os
 import subprocess
@@ -14,7 +14,9 @@ def command(target: str, key: Path, hosts: Path) -> list[str]:
         f"-o UserKnownHostsFile={hosts}"
     )
     return [
-        ".venv/bin/ansible",
+        ".venv/bin/ansible-playbook",
+        "ansible/verify.yml",
+        "--limit",
         "k8s-01",
         "-i",
         "ansible/inventory/home.yml",
@@ -25,8 +27,6 @@ def command(target: str, key: Path, hosts: Path) -> list[str]:
         "--ssh-common-args=" + options,
         "-e",
         "ansible_host=" + target,
-        "-m",
-        "ansible.builtin.ping",
     ]
 
 
@@ -56,10 +56,14 @@ def main() -> None:
     except OSError, subprocess.TimeoutExpired:
         raise SystemExit("Cannot complete the Ansible check.") from None
     if result.returncode:
-        if b"ansible: error:" in result.stderr:
+        if b"ansible-playbook: error:" in result.stderr:
             raise SystemExit("Ansible rejected the command arguments.")
-        raise SystemExit("Ansible ping failed. Check SSH and Python.")
-    print("Ansible ping succeeded.")
+        if b"The K3s service is missing or stopped." in result.stdout:
+            raise SystemExit("The K3s service is missing or stopped.")
+        raise SystemExit(
+            "Server verification failed. Check SSH, Python and service facts."
+        )
+    print("Verified SSH, remote Python and the running K3s service.")
 
 
 if __name__ == "__main__":

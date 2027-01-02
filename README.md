@@ -39,7 +39,8 @@ All playbooks should list only `k8s-01`.
 Run only the Python tests with `uv run --locked python -m pytest -q tests`.
 They use simulated Tailscale peers and a local SSH stub with dummy keys.
 Only the manual connectivity workflow verifies real SSH authentication and
-remote Python execution.
+remote Python execution on the runner-to-server path. It also checks that
+`k3s.service` is running via the same `ansible/verify.yml` used locally.
 
 ## Dependency checks
 

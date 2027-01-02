@@ -75,7 +75,9 @@ gh run list --workflow deploy.yml --limit 1
 
 The job checks out main, installs locked Ansible dependencies and selects
 one tagged host by name. It tests TCP 22 over Tailscale IPv4 and runs
-`ansible.builtin.ping` over SSH as `homelab-ci` without privilege escalation.
+`ansible/verify.yml` over SSH as `homelab-ci` without privilege escalation.
+The play targets only `k8s-01`, checks Python and verifies that `k3s.service`
+is running. Kubernetes node readiness still requires a separate API check.
 The action logs out during cleanup. Keep connection details out of public logs.
 
 ### Bootstrap the SSH account locally before the first run
